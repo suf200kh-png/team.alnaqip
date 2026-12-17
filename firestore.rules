@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function admin() { return signedIn() && me().role == 'admin'; }
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || admin());
+      allow write: if admin();
+    }
+    match /entries/{entryId} {
+      allow read: if signedIn() && (admin() || resource.data.driverId == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.driverId == request.auth.uid && me().role == 'driver';
+      allow update: if admin();
+      allow delete: if false;
+    }
+  }
+}
